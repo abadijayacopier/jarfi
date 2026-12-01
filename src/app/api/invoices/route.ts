@@ -5,11 +5,15 @@ export async function GET() {
     try {
         const query = `
       SELECT 
-        i.id, i.amount, i.status, i.billing_month, i.paid_at,
-        c.pppoe_username, u.name as customer_name
+        i.id, i.customer_id, i.amount, i.status, i.billing_month, i.paid_at,
+        c.pppoe_username, c.status as customer_status,
+        COALESCE(u.name, c.pppoe_username) as customer_name,
+        u.phone as customer_phone,
+        COALESCE(p.name, 'Internet WiFi') as package_name
       FROM Invoices i
       JOIN Customers c ON i.customer_id = c.id
-      JOIN Users u ON c.user_id = u.id
+      LEFT JOIN Users u ON c.user_id = u.id
+      LEFT JOIN Packages p ON c.package_id = p.id
       ORDER BY i.created_at DESC
     `;
         const [rows] = await pool.query(query);
@@ -25,8 +29,8 @@ export async function PUT(req: Request) {
         if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 });
 
         let updateQuery = 'UPDATE Invoices SET ';
-        let params: any[] = [];
-        let sets: string[] = [];
+        const params: any[] = [];
+        const sets: string[] = [];
 
         if (status) {
             sets.push('status = ?');
