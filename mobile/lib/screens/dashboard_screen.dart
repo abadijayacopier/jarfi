@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/update_dialog.dart';
 import 'pppoe_screen.dart';
 import 'finance_screen.dart';
 import 'tickets_screen.dart';
@@ -30,7 +31,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   bool _loading = true;
   String? _error;
-  String _companyName = 'JARFI NOC';
+  String _companyName = 'JARFI WIFI';
   Map<String, dynamic> _stats = {};
 
   @override
@@ -73,6 +74,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final totalCustomers = (_stats['totalCustomers'] as num?)?.toInt() ?? 0;
     final activePppoe = (_stats['activePppoe'] as num?)?.toInt() ?? 0;
     final expectedRevenue = (_stats['expectedRevenue'] as num?)?.toDouble() ?? 0;
@@ -84,263 +86,345 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final onlineRouters = routerStats.where((r) => r['error'] == null).length;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [AppColors.primary, AppColors.secondary]),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.router_rounded, color: Colors.white, size: 20),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_companyName, overflow: TextOverflow.ellipsis),
-                  Text(
-                    'Router Online: $onlineRouters/${routerStats.length} • ${ApiService.instance.userName ?? "Admin"}',
-                    style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w500),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            onPressed: widget.onToggleTheme,
-            icon: Icon(widget.isDarkMode ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
-            tooltip: 'Ganti Tema',
-          ),
-          IconButton(
-            onPressed: _loadData,
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Muat Ulang',
-          ),
-        ],
-      ),
       body: RefreshIndicator(
+        color: AppColors.primary,
         onRefresh: _loadData,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-          children: [
-            if (_error != null)
-              Container(
-                margin: const EdgeInsets.only(bottom: 14),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.warning.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.wifi_off_rounded, color: AppColors.warning),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Server belum terhubung: $_error',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-            // Hero Traffic Banner
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF0E7490), Color(0xFF4338CA)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: CustomScrollView(
+          slivers: [
+            // Gojek-style Top Green Header Bar
+            SliverAppBar(
+              pinned: true,
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              toolbarHeight: 68,
+              title: InkWell(
+                onTap: () => widget.onSwitchTab(2),
+                borderRadius: BorderRadius.circular(30),
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                  child: Row(
                     children: [
-                      const Text(
-                        'LIVE NETWORK THROUGHPUT',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.1,
+                      const Icon(Icons.search_rounded, color: Colors.black54, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Cari pelanggan, PPPoE, tagihan...',
+                          style: const TextStyle(color: Colors.black45, fontSize: 13, fontWeight: FontWeight.w600),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                IconButton(
+                  onPressed: widget.onToggleTheme,
+                  icon: CircleAvatar(
+                    radius: 18,
+                    backgroundColor: Colors.white.withValues(alpha: 0.2),
+                    child: Icon(
+                      widget.isDarkMode ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => _push(const AboutScreen()),
+                  icon: const CircleAvatar(
+                    radius: 18,
+                    backgroundColor: Colors.white,
+                    child: Icon(Icons.person_rounded, color: AppColors.primary, size: 20),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+            ),
+
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // GoPay-Style Hero Balance & Network Card with curved green backdrop
+                  Stack(
+                    children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        height: 85,
+                        decoration: const BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF007A8C), Color(0xFF005B7F)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(22),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF005B7F).withValues(alpha: 0.3),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            children: [
+                              Row(
+                                children: [
+                                  // Left white mini-card (ala GoPay Saldo box)
+                                  Expanded(
+                                    flex: 5,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: isDark ? AppColors.surfaceDark : Colors.white,
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              const Icon(Icons.account_balance_wallet_rounded,
+                                                  color: AppColors.secondary, size: 15),
+                                              const SizedBox(width: 5),
+                                              Expanded(
+                                                child: Text(
+                                                  _companyName,
+                                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            Formatters.rupiah(expectedRevenue),
+                                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '$activePppoe Online • $onlineRouters/${routerStats.length} Router',
+                                            style: const TextStyle(
+                                              fontSize: 10.5,
+                                              color: AppColors.primary,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  // Right Quick Action Buttons (ala GoPay Bayar / TopUp / Eksplor)
+                                  Expanded(
+                                    flex: 4,
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                      children: [
+                                        _goPayAction(Icons.point_of_sale_rounded, 'Kasir', () => widget.onSwitchTab(3)),
+                                        _goPayAction(Icons.speed_rounded, 'Live', () => widget.onSwitchTab(1)),
+                                        _goPayAction(Icons.cloud_sync_rounded, 'Sync', () => _push(const CloudSyncScreen())),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text('↓ RX: ${Formatters.speed(totalRx)}',
+                                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                    Text('↑ TX: ${Formatters.speed(totalTx)}',
+                                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(20),
+                          color: AppColors.warning.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         child: Row(
                           children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: const BoxDecoration(
-                                color: AppColors.success,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '$activePppoe PPPoE Online',
-                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                            const Icon(Icons.wifi_off_rounded, color: AppColors.warning, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text('Server offline: $_error', style: const TextStyle(fontSize: 11.5)),
                             ),
                           ],
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _trafficPill('Download (RX)', Formatters.speed(totalRx), Icons.south_rounded),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _trafficPill('Upload (TX)', Formatters.speed(totalTx), Icons.north_rounded),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+                    ),
 
-            const SizedBox(height: 16),
-
-            // KPI Grid 2x2
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.55,
-              children: [
-                _kpiCard('Total Pelanggan', '$totalCustomers', Icons.people_rounded, AppColors.primary,
-                    onTap: () => widget.onSwitchTab(2)),
-                _kpiCard('Est. Pendapatan', Formatters.rupiah(expectedRevenue), Icons.account_balance_wallet_rounded,
-                    AppColors.success,
-                    onTap: () => _push(const FinanceScreen())),
-                _kpiCard('Tagihan Belum Bayar', '$unpaidCount Inv', Icons.receipt_long_rounded, AppColors.warning,
-                    subtitle: Formatters.rupiah(unpaidTotal), onTap: () => widget.onSwitchTab(3)),
-                _kpiCard('Router MikroTik', '$onlineRouters / ${routerStats.length}', Icons.dns_rounded, AppColors.secondary,
-                    subtitle: 'Online', onTap: () => widget.onSwitchTab(1)),
-              ],
-            ),
-
-            const SizedBox(height: 20),
-
-            // Menu Cepat Grid (Semua Fitur Utama)
-            const Text('Menu Cepat NOC', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: 4,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 10,
-              childAspectRatio: 0.86,
-              children: [
-                _quickMenu('PPPoE CRUD', Icons.vpn_key_rounded, AppColors.primary, () => _push(const PppoeScreen())),
-                _quickMenu('Kasir WiFi', Icons.point_of_sale_rounded, AppColors.success, () => widget.onSwitchTab(3)),
-                _quickMenu('Keuangan', Icons.bar_chart_rounded, AppColors.secondary, () => _push(const FinanceScreen())),
-                _quickMenu('Gangguan', Icons.build_circle_rounded, AppColors.danger, () => _push(const TicketsScreen())),
-                _quickMenu('Peta FTTH', Icons.map_rounded, const Color(0xFF14B8A6), () => _push(const FtthMapScreen())),
-                _quickMenu('Redaman FO', Icons.calculate_rounded, AppColors.warning, () => _push(const FiberCalculatorScreen())),
-                _quickMenu('Neon/Sheet', Icons.cloud_sync_rounded, AppColors.purple, () => _push(const CloudSyncScreen())),
-                _quickMenu('Pengaturan', Icons.settings_rounded, Colors.blueGrey, () => _push(const SettingsScreen())),
-              ],
-            ),
-
-            const SizedBox(height: 20),
-
-            // Grafik Ringkasan Keuangan & Pelanggan
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  // Gojek-Style 8-Service Circular Icon Grid
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
+                    child: GridView.count(
+                      crossAxisCount: 4,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 16,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 0.85,
                       children: [
-                        const Text('Grafik Status Billing & Koneksi',
-                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                        TextButton(
-                          onPressed: () => _push(const FinanceScreen()),
-                          child: const Text('Detail'),
+                        _gojekMenu('PPPoE CRUD', Icons.vpn_key_rounded, const Color(0xFF00AA13), () => _push(const PppoeScreen())),
+                        _gojekMenu('Kasir WiFi', Icons.receipt_long_rounded, const Color(0xFF00AED6), () => widget.onSwitchTab(3)),
+                        _gojekMenu('Keuangan', Icons.bar_chart_rounded, const Color(0xFF2563EB), () => _push(const FinanceScreen())),
+                        _gojekMenu('Gangguan', Icons.build_rounded, const Color(0xFFEE2737), () => _push(const TicketsScreen())),
+                        _gojekMenu('Peta FTTH', Icons.map_rounded, const Color(0xFF0D9488), () => _push(const FtthMapScreen())),
+                        _gojekMenu('Redaman FO', Icons.calculate_rounded, const Color(0xFFF06400), () => _push(const FiberCalculatorScreen())),
+                        _gojekMenu('Neon/Sheet', Icons.cloud_done_rounded, const Color(0xFF93328E), () => _push(const CloudSyncScreen())),
+                        _gojekMenu('Pengaturan', Icons.settings_rounded, const Color(0xFF475569), () => _push(const SettingsScreen())),
+                      ],
+                    ),
+                  ),
+
+                  // Ringkasan Cepat (Gojek Promo-style Cards)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _miniSummaryCard(
+                            'Total Pelanggan',
+                            '$totalCustomers Akun',
+                            Icons.people_alt_rounded,
+                            AppColors.primary,
+                            () => widget.onSwitchTab(2),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _miniSummaryCard(
+                            'Belum Bayar ($unpaidCount)',
+                            Formatters.rupiah(unpaidTotal),
+                            Icons.warning_amber_rounded,
+                            AppColors.warning,
+                            () => widget.onSwitchTab(3),
+                          ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      height: 170,
-                      child: _loading
-                          ? const Center(child: CircularProgressIndicator())
-                          : BarChart(
-                              BarChartData(
-                                gridData: const FlGridData(show: false),
-                                borderData: FlBorderData(show: false),
-                                titlesData: FlTitlesData(
-                                  leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                                  bottomTitles: AxisTitles(
-                                    sideTitles: SideTitles(
-                                      showTitles: true,
-                                      getTitlesWidget: (val, _) {
-                                        const labels = ['Pelanggan', 'Online', 'Tunggakan', 'Router'];
-                                        final idx = val.toInt();
-                                        if (idx < 0 || idx >= labels.length) return const SizedBox();
-                                        return Padding(
-                                          padding: const EdgeInsets.only(top: 6),
-                                          child: Text(labels[idx], style: const TextStyle(fontSize: 11)),
-                                        );
-                                      },
-                                    ),
-                                  ),
+                  ),
+
+                  // Grafik Ringkasan
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text('Statistik Operasional NOC',
+                                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                                TextButton(
+                                  onPressed: () => _push(const FinanceScreen()),
+                                  child: const Text('Lihat Laporan', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
                                 ),
-                                barGroups: [
-                                  _bar(0, totalCustomers.toDouble(), AppColors.primary),
-                                  _bar(1, activePppoe.toDouble(), AppColors.success),
-                                  _bar(2, unpaidCount.toDouble(), AppColors.warning),
-                                  _bar(3, onlineRouters.toDouble(), AppColors.secondary),
-                                ],
-                              ),
+                              ],
                             ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              height: 160,
+                              child: _loading
+                                  ? const Center(child: CircularProgressIndicator())
+                                  : BarChart(
+                                      BarChartData(
+                                        gridData: const FlGridData(show: false),
+                                        borderData: FlBorderData(show: false),
+                                        titlesData: FlTitlesData(
+                                          leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                                          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                                          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                                          bottomTitles: AxisTitles(
+                                            sideTitles: SideTitles(
+                                              showTitles: true,
+                                              getTitlesWidget: (val, _) {
+                                                const labels = ['Pelanggan', 'Online', 'Tunggakan', 'Router'];
+                                                final idx = val.toInt();
+                                                if (idx < 0 || idx >= labels.length) return const SizedBox();
+                                                return Padding(
+                                                  padding: const EdgeInsets.only(top: 6),
+                                                  child: Text(labels[idx], style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                        ),
+                                        barGroups: [
+                                          _bar(0, totalCustomers.toDouble(), AppColors.primary),
+                                          _bar(1, activePppoe.toDouble(), AppColors.secondary),
+                                          _bar(2, unpaidCount.toDouble(), AppColors.warning),
+                                          _bar(3, onlineRouters.toDouble(), AppColors.purple),
+                                        ],
+                                      ),
+                                    ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ],
-                ),
-              ),
-            ),
+                  ),
 
-            const SizedBox(height: 14),
-
-            // Banner Tentang Aplikasi
-            Card(
-              child: ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: AppColors.primary,
-                  child: Icon(Icons.info_outline_rounded, color: Colors.white),
-                ),
-                title: const Text('Tentang Aplikasi & Developer', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                subtitle: const Text('Supriyanto Abadi Jaya • 085655620979', style: TextStyle(fontSize: 12)),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => _push(const AboutScreen()),
+                  // Banner Cek Update & Developer
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+                    child: Card(
+                      child: ListTile(
+                        leading: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.system_update_rounded, color: AppColors.primary),
+                        ),
+                        title: const Text('Cek Pembaruan Aplikasi', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                        subtitle: const Text('Supriyanto Abadi Jaya • 085655620979', style: TextStyle(fontSize: 12)),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => UpdateDialog.checkAndShow(context, showIfUpToDate: true),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -356,110 +440,103 @@ class _DashboardScreenState extends State<DashboardScreen> {
         BarChartRodData(
           toY: y <= 0 ? 0.5 : y,
           color: color,
-          width: 28,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+          width: 26,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
         ),
       ],
     );
   }
 
-  Widget _trafficPill(String label, String value, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.22),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
+  Widget _goPayAction(IconData icon, String label, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: Colors.white, size: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10.5)),
-                Text(
-                  value,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(11),
             ),
+            child: Icon(icon, color: const Color(0xFF005B7F), size: 20),
+          ),
+          const SizedBox(height: 5),
+          Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+
+  Widget _gojekMenu(String label, IconData icon, Color color, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: Colors.white, size: 21),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
     );
   }
 
-  Widget _kpiCard(String title, String value, IconData icon, Color color, {String? subtitle, VoidCallback? onTap}) {
+  Widget _miniSummaryCard(String title, String value, IconData icon, Color color, VoidCallback onTap) {
     return Card(
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(title, style: const TextStyle(fontSize: 11.5, color: Colors.grey), overflow: TextOverflow.ellipsis),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(icon, color: color, size: 16),
-                  ),
-                ],
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: color.withValues(alpha: 0.14),
+                child: Icon(icon, color: color, size: 20),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800), overflow: TextOverflow.ellipsis),
-                  if (subtitle != null)
-                    Text(subtitle, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
-                ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontSize: 11, color: Colors.grey), overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
+                    Text(value, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900), overflow: TextOverflow.ellipsis),
+                  ],
+                ),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _quickMenu(String label, IconData icon, Color color, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: color.withValues(alpha: 0.3)),
-            ),
-            child: Icon(icon, color: color, size: 25),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
       ),
     );
   }

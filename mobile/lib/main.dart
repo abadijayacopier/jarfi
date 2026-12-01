@@ -9,7 +9,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ApiService.instance.init();
   final prefs = await SharedPreferences.getInstance();
-  final isDark = prefs.getBool('jarfi_dark_mode') ?? true;
+  final isDark = prefs.getBool('jarfi_dark_mode') ?? false;
   runApp(JarfiApp(initialDarkMode: isDark));
 }
 
