@@ -419,18 +419,35 @@ class ApiService {
 
   // ==================== CLOUD SYNC (NEON & GOOGLE SHEETS) ====================
   Future<Map<String, dynamic>> syncCloud({
-    required String target, // 'neon' | 'sheets' | 'all'
+    required String target, // 'neon' | 'sheets' | 'all' | 'neon_test'
     String? neonUrl,
+    String? neonApiToken,
     String? sheetsWebhookUrl,
   }) async {
     try {
       final res = await _dio.post('/api/integrations/sync', data: {
         'target': target,
         if (neonUrl != null && neonUrl.isNotEmpty) 'neon_url': neonUrl,
+        if (neonApiToken != null && neonApiToken.isNotEmpty) 'neon_api_token': neonApiToken,
         if (sheetsWebhookUrl != null && sheetsWebhookUrl.isNotEmpty)
           'sheets_webhook_url': sheetsWebhookUrl,
       });
       return Map<String, dynamic>.from(res.data);
+    } catch (e) {
+      throw Exception(_extractError(e));
+    }
+  }
+
+  Future<Map<String, dynamic>> testNeonRestDirect(String restUrl, {String? token}) async {
+    try {
+      final clean = restUrl.trim().replaceAll(RegExp(r'/+$'), '');
+      final dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 10)));
+      final headers = <String, dynamic>{'Accept': 'application/json'};
+      if (token != null && token.trim().isNotEmpty) {
+        headers['Authorization'] = 'Bearer ${token.trim()}';
+      }
+      final res = await dio.get('$clean/jarfi_customers?limit=1', options: Options(headers: headers));
+      return {'success': true, 'status': res.statusCode, 'sample': res.data};
     } catch (e) {
       throw Exception(_extractError(e));
     }

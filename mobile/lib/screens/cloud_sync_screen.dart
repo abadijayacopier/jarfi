@@ -11,7 +11,11 @@ class CloudSyncScreen extends StatefulWidget {
 }
 
 class _CloudSyncScreenState extends State<CloudSyncScreen> {
-  final _neonCtrl = TextEditingController();
+  static const String _defaultNeonRestUrl =
+      'https://ep-bold-base-a19sjdn2.apirest.ap-southeast-1.aws.neon.tech/neondb/rest/v1';
+
+  final _neonCtrl = TextEditingController(text: _defaultNeonRestUrl);
+  final _neonTokenCtrl = TextEditingController();
   final _sheetsCtrl = TextEditingController();
   bool _loading = true;
   bool _syncing = false;
@@ -52,6 +56,7 @@ class _CloudSyncScreenState extends State<CloudSyncScreen> {
   @override
   void dispose() {
     _neonCtrl.dispose();
+    _neonTokenCtrl.dispose();
     _sheetsCtrl.dispose();
     super.dispose();
   }
@@ -60,8 +65,10 @@ class _CloudSyncScreenState extends State<CloudSyncScreen> {
     try {
       final s = await ApiService.instance.getSettings();
       if (!mounted) return;
+      final savedNeon = s['neon_db_url']?.toString() ?? '';
       setState(() {
-        _neonCtrl.text = s['neon_db_url']?.toString() ?? '';
+        _neonCtrl.text = savedNeon.isNotEmpty ? savedNeon : _defaultNeonRestUrl;
+        _neonTokenCtrl.text = s['neon_api_token']?.toString() ?? '';
         _sheetsCtrl.text = s['sheets_webhook_url']?.toString() ?? '';
         _loading = false;
       });
@@ -74,17 +81,35 @@ class _CloudSyncScreenState extends State<CloudSyncScreen> {
     try {
       await ApiService.instance.saveSettings({
         'neon_db_url': _neonCtrl.text.trim(),
+        'neon_api_token': _neonTokenCtrl.text.trim(),
         'sheets_webhook_url': _sheetsCtrl.text.trim(),
       });
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Konfigurasi Neon & Spreadsheet tersimpan!'), backgroundColor: AppColors.success),
+    } catch (_) {
+      // Allow direct test even if local server is offline
+    }
+  }
+
+  Future<void> _testNeonDirect() async {
+    setState(() {
+      _syncing = true;
+      _lastResult = null;
+    });
+    try {
+      final res = await ApiService.instance.testNeonRestDirect(
+        _neonCtrl.text.trim(),
+        token: _neonTokenCtrl.text.trim(),
       );
+      if (!mounted) return;
+      setState(() {
+        _lastResult = '✅ Koneksi langsung ke Neon Data API BERHASIL (HTTP ${res['status']})!';
+        _syncing = false;
+      });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')), backgroundColor: AppColors.danger),
-      );
+      setState(() {
+        _lastResult = '⚠️ Tes Neon: ${e.toString().replaceFirst('Exception: ', '')}';
+        _syncing = false;
+      });
     }
   }
 
@@ -98,17 +123,18 @@ class _CloudSyncScreenState extends State<CloudSyncScreen> {
       final res = await ApiService.instance.syncCloud(
         target: target,
         neonUrl: _neonCtrl.text.trim(),
+        neonApiToken: _neonTokenCtrl.text.trim(),
         sheetsWebhookUrl: _sheetsCtrl.text.trim(),
       );
       if (!mounted) return;
       setState(() {
-        _lastResult = 'Berhasil sinkronisasi ($target)!\n${res['results']}';
+        _lastResult = '✅ Berhasil sinkronisasi ($target)!\n${res['results']}';
         _syncing = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _lastResult = 'Gagal: ${e.toString().replaceFirst('Exception: ', '')}';
+        _lastResult = '❌ Gagal: ${e.toString().replaceFirst('Exception: ', '')}';
         _syncing = false;
       });
     }
@@ -134,31 +160,52 @@ class _CloudSyncScreenState extends State<CloudSyncScreen> {
                           children: [
                             Icon(Icons.storage_rounded, color: AppColors.success),
                             SizedBox(width: 8),
-                            Text('Neon PostgreSQL Cloud', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                            Text('Neon Data API / PostgreSQL', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                           ],
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          'Otomatis membuat tabel jarfi_customers, jarfi_invoices, jarfi_tickets dan menyinkronkan data dari server JARFI.',
+                          'Mendukung Neon Data API (REST v1) dan PostgreSQL Connection String untuk sinkronisasi 9 tabel JARFI.',
                           style: TextStyle(fontSize: 12, color: Colors.grey),
                         ),
                         const SizedBox(height: 12),
                         TextField(
                           controller: _neonCtrl,
                           decoration: const InputDecoration(
-                            labelText: 'Neon Connection String',
-                            hintText: 'postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require',
+                            labelText: 'Neon Data API (REST v1) / Postgres URL',
+                            hintText: _defaultNeonRestUrl,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _neonTokenCtrl,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Bearer / JWT Token (Opsional jika Data API diproteksi)',
+                            hintText: 'Kosongkan jika akses public/anon diaktifkan',
                           ),
                         ),
                         const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            onPressed: _syncing ? null : () => _runSync('neon'),
-                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
-                            icon: const Icon(Icons.cloud_upload_rounded),
-                            label: const Text('Sync & Auto-Tabel ke Neon DB'),
-                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _syncing ? null : _testNeonDirect,
+                                icon: const Icon(Icons.wifi_tethering_rounded, size: 17),
+                                label: const Text('Tes Neon'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              flex: 2,
+                              child: ElevatedButton.icon(
+                                onPressed: _syncing ? null : () => _runSync('neon'),
+                                style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
+                                icon: const Icon(Icons.cloud_upload_rounded, size: 18),
+                                label: const Text('Sync 9 Tabel ke Neon'),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -183,7 +230,7 @@ class _CloudSyncScreenState extends State<CloudSyncScreen> {
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          'Otomatis membuat tab sheet (Pelanggan, Tagihan, Gangguan, ODP) di Google Spreadsheet Anda.',
+                          'Otomatis membuat tab sheet (Pelanggan, Tagihan, Gangguan, ODP, Router, Paket) di Google Spreadsheet Anda.',
                           style: TextStyle(fontSize: 12, color: Colors.grey),
                         ),
                         const SizedBox(height: 12),
